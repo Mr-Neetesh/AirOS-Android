@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">AirOS</string>
+    <string name="accessibility_description">Allows AirOS to perform touch gestures you initiate with hand movements.</string>
+</resources>
