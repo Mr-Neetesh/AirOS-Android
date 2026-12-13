@@ -1,49 +1,40 @@
-# AirOS Android — Version 2.0.0
+# AirOS Android — Version 3.0.0
 
 Dedicated native Android APK project for testing on the realme RMX3761 (Android 15). This repository is independent of the Windows/Python AirOS tablet project.
 
-## Version 2 features
+## Version 3 full-device control foundation
 
 - Native Kotlin Android application.
-- CameraX front-camera capture and MediaPipe Hand Landmarker.
-- Mirrored index-finger pointer preview.
+- CameraX front-camera analysis runs in a user-started foreground service.
+- MediaPipe Hand Landmarker runs without keeping the AirOS activity open.
+- Floating pointer overlay can remain visible over other apps.
 - Pinch transition detection for Air Tap.
 - Open-palm directional swipe recognition (left, right, up, down).
-- Android Accessibility Service gesture dispatch after the user explicitly enables it.
-- GitHub Actions debug APK build with the official MediaPipe model downloaded at build time.
+- Android Accessibility Service dispatches taps and swipes across the active screen.
+- Persistent foreground notification with a Stop action.
+- User must enable Camera, Accessibility Service, and Display over other apps permissions.
+
+## Important Android 14/15 behaviour
+
+Start the camera service from the visible AirOS activity after granting camera permission. Android restricts starting camera foreground services from the background. AirOS therefore does not silently start camera tracking at boot. The foreground notification remains visible while control is active.
 
 ## Build APK
 
 1. Open the **Actions** tab.
-2. Select **Build AirOS Android APK**.
-3. Select **Run workflow** on branch `android-apk-v2`, or push a commit to that branch.
-4. Wait for the workflow to finish successfully.
-5. Open the completed run and download artifact **AirOS-Android-v2-debug-apk**.
-6. Extract the ZIP and install `app-debug.apk` on the phone.
+2. Select **Build AirOS Android APK** on branch `android-apk-v3-full-device-control`.
+3. Wait for the workflow to finish successfully.
+4. Download artifact **AirOS-Android-v3-full-device-control-debug-apk**.
+5. Extract the ZIP and install `app-debug.apk`.
 
-The APK is a debug/testing build, not a signed Play Store release.
+## Enable full-phone control
 
-## First-run setup
+1. Open AirOS and grant Camera permission.
+2. Enable **AirOS Touchless Control** in Android Accessibility settings.
+3. Allow AirOS to **Display over other apps**.
+4. Return to AirOS and tap **Start full-phone AirOS control**.
+5. Leave AirOS and open another app. The floating pointer and accessibility gestures should remain active while the foreground service notification is present.
+6. Stop from the AirOS notification or reopen AirOS and tap Stop.
 
-1. Install and open AirOS.
-2. Grant camera permission.
-3. Open Android Settings > Accessibility > Downloaded apps (wording varies by phone) > AirOS Touchless Control, and enable it yourself.
-4. Return to AirOS and keep its camera screen open while testing.
-5. Point with your index finger; pinch thumb and index to send an Air Tap; hold an open palm and move it clearly to trigger a directional swipe.
+## Current V3 scope and test status
 
-## Important current limitations
-
-- Camera tracking currently runs while the AirOS activity is visible. It stops when the activity is closed or backgrounded. A user-started camera foreground service and floating system pointer are a separate next milestone.
-- The current Air Tap and swipe dispatch uses screen-center gestures as a first control test; it does not yet map the fingertip to arbitrary screen coordinates.
-- Android restricts accessibility gestures on some protected screens and system surfaces. The service must be enabled manually by the device owner; AirOS does not bypass Android permission prompts.
-- Test on the actual RMX3761 for camera orientation, gesture thresholds, latency, thermal behavior, and battery impact before treating this as production-ready.
-
-## Build configuration
-
-- JDK 17
-- Android Gradle Plugin from root build configuration
-- Gradle 8.9
-- compileSdk / targetSdk 35
-- minSdk 24
-- versionCode 2 / versionName 2.0.0
-- MediaPipe Tasks Vision 0.10.14
+V3 adds the background-capable service and screen-wide pointer/gesture dispatch foundation. It still requires a successful CI build and on-device testing. Gesture accuracy, screen coordinate mapping, Android vendor camera restrictions, and battery behaviour must be validated on the RMX3761 before calling it production-ready. It does not yet implement drag-and-drop, scrolling, double-tap, right-click, or a virtual keyboard.
