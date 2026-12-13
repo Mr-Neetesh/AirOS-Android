@@ -3,10 +3,9 @@ package com.airtouch.airos
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import android.view.Gravity
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -27,28 +26,37 @@ class MainActivity : AppCompatActivity() {
     private lateinit var status: TextView
     private val cameraExecutor = Executors.newSingleThreadExecutor()
     private var handTracker: HandTracker? = null
+    private var lastActionAt = 0L
 
     private val cameraPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) startCamera() else status.text = "Camera permission is required for hand tracking."
+        if (granted) startCamera()
+        else status.text = "Camera permission is required for hand tracking."
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        buildInterface()
 
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        ) startCamera() else cameraPermission.launch(Manifest.permission.CAMERA)
+    }
+
+    private fun buildInterface() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 24, 24, 24)
+            setPadding(22, 28, 22, 20)
             setBackgroundColor(0xFF101820.toInt())
         }
         val heading = TextView(this).apply {
-            text = "AirOS · Touchless Control"
-            textSize = 22f
+            text = "AirOS · Android 2.0"
+            textSize = 24f
             setTextColor(0xFFFFFFFF.toInt())
         }
         status = TextView(this).apply {
-            text = "Preparing camera… Add hand_landmarker.task to app/src/main/assets."
+            text = "Starting AirOS…"
             textSize = 14f
             setTextColor(0xFFB9C7D0.toInt())
             setPadding(0, 10, 0, 12)
@@ -63,24 +71,24 @@ class MainActivity : AppCompatActivity() {
         }
         val accessibilityButton = Button(this).apply {
             text = "Enable AirOS Accessibility"
-            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
         }
-        val note = TextView(this).apply {
-            text = "Prototype mode: pointer tracking only. Gesture actions are not enabled until you explicitly turn on the accessibility service."
+        val instructions = TextView(this).apply {
+            text = "Point with your index finger. Pinch thumb + index to tap. Hold an open palm and move it to swipe. Enable AirOS Accessibility below to send gestures to the screen."
             setTextColor(0xFFB9C7D0.toInt())
             textSize = 12f
-            setPadding(0, 12, 0, 0)
+            setPadding(0, 10, 0, 8)
         }
         root.addView(heading)
         root.addView(status)
-        root.addView(previewFrame, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(previewFrame, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        root.addView(instructions)
         root.addView(accessibilityButton)
-        root.addView(note)
         setContentView(root)
-
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
-            PackageManager.PERMISSION_GRANTED) startCamera()
-        else cameraPermission.launch(Manifest.permission.CAMERA)
     }
 
     private fun startCamera() {
@@ -90,13 +98,21 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) { false }
 
         if (!modelExists) {
-            status.text = "Camera preview can start, but hand tracking needs hand_landmarker.task in app/src/main/assets."
-        } else {
-            handTracker = HandTracker(this, RunningMode.LIVE_STREAM) { x, y ->
-                runOnUiThread { pointerView.updatePointer(x, y) }
-            }
-            status.text = "Hand tracking model loaded. Show one hand to the front camera."
+            status.text = "Hand model missing. The build workflow must add hand_landmarker.task."
+            return
         }
+
+        handTracker = HandTracker(
+            this,
+            RunningMode.LIVE_STREAM,
+            onPoint = { x, y ->
+                runOnUiThread { pointerView.updatePointer(x, y) }
+            },
+            onGesture = { action ->
+                runOnUiThread { dispatchAirGesture(action) }
+            }
+        )
+        status.text = "Camera ready · show one hand · enable Accessibility for screen control"
 
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
@@ -114,11 +130,44 @@ class MainActivity : AppCompatActivity() {
             }
             try {
                 provider.unbindAll()
-                provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, preview, analysis)
+                provider.bindToLifecycle(
+                    this, CameraSelector.DEFAULT_FRONT_CAMERA, preview, analysis
+                )
             } catch (e: Exception) {
                 runOnUiThread { status.text = "Camera start failed: ${e.localizedMessage}" }
             }
         }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun dispatchAirGesture(action: HandTracker.GestureAction) {
+        val service = AirOSAccessibilityService.activeService
+        if (service == null) {
+            status.text = "Tracking hand · enable AirOS Accessibility to control the screen"
+            return
+        }
+        val width = resources.displayMetrics.widthPixels.toFloat()
+        val height = resources.displayMetrics.heightPixels.toFloat()
+        val centerX = width * 0.5f
+        val centerY = height * 0.5f
+        val distance = (width.coerceAtMost(height) * 0.28f)
+        val now = System.currentTimeMillis()
+        if (now - lastActionAt < 550L) return
+
+        val sent = when (action) {
+            HandTracker.GestureAction.AIR_TAP -> service.tap(centerX, centerY)
+            HandTracker.GestureAction.SWIPE_LEFT ->
+                service.swipe(centerX + distance, centerY, centerX - distance, centerY)
+            HandTracker.GestureAction.SWIPE_RIGHT ->
+                service.swipe(centerX - distance, centerY, centerX + distance, centerY)
+            HandTracker.GestureAction.SWIPE_UP ->
+                service.swipe(centerX, centerY + distance, centerX, centerY - distance)
+            HandTracker.GestureAction.SWIPE_DOWN ->
+                service.swipe(centerX, centerY - distance, centerX, centerY + distance)
+        }
+        if (sent) {
+            lastActionAt = now
+            status.text = "AirOS gesture sent: ${action.name.replace('_', ' ')}"
+        }
     }
 
     override fun onDestroy() {
