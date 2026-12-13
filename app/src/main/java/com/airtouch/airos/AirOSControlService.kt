@@ -153,8 +153,8 @@ class AirOSControlService : LifecycleService() {
                 service.swipe(targetX + distance, targetY, targetX - distance, targetY)
             HandTracker.GestureAction.SWIPE_RIGHT ->
                 service.swipe(targetX - distance, targetY, targetX + distance, targetY)
-            HandTracker.GestureAction.SCROLL_UP -> service.scrollUp(targetX)
-            HandTracker.GestureAction.SCROLL_DOWN -> service.scrollDown(targetX)
+            HandTracker.GestureAction.SCROLL_UP -> service.scrollUp()
+            HandTracker.GestureAction.SCROLL_DOWN -> service.scrollDown()
         }
         if (sent) lastActionAt = now
     }
