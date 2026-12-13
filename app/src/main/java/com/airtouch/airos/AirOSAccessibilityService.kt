@@ -3,32 +3,58 @@ package com.airtouch.airos
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
-import android.os.Build
 import android.view.accessibility.AccessibilityEvent
 
 /**
- * Gesture dispatch foundation. No gestures are dispatched automatically yet.
- * Connect this to explicit, user-confirmed AirOS gesture recognition in a later milestone.
+ * Performs explicit gesture dispatch after the user enables AirOS in Android Settings.
+ * Android and the foreground target app still enforce their normal security restrictions.
  */
 class AirOSAccessibilityService : AccessibilityService() {
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        activeService = this
+    }
+
+    override fun onDestroy() {
+        if (activeService === this) activeService = null
+        super.onDestroy()
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = Unit
 
-    fun dispatchTap(x: Float, y: Float, durationMs: Long = 80L): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+    fun tap(x: Float, y: Float): Boolean {
         val path = Path().apply { moveTo(x, y) }
-        val stroke = GestureDescription.StrokeDescription(path, 0, durationMs.coerceAtLeast(1))
-        val gesture = GestureDescription.Builder().addStroke(stroke).build()
-        return dispatchGesture(gesture, null, null)
+        return dispatchGesture(
+            GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0, 70))
+                .build(),
+            null,
+            null
+        )
     }
 
-    fun dispatchSwipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long = 350L): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+    fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long = 300L): Boolean {
         val path = Path().apply {
             moveTo(x1, y1)
             lineTo(x2, y2)
         }
-        val stroke = GestureDescription.StrokeDescription(path, 0, durationMs.coerceAtLeast(1))
-        return dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
+        return dispatchGesture(
+            GestureDescription.Builder()
+                .addStroke(
+                    GestureDescription.StrokeDescription(
+                        path, 0, durationMs.coerceIn(120L, 900L)
+                    )
+                )
+                .build(),
+            null,
+            null
+        )
+    }
+
+    companion object {
+        @Volatile
+        var activeService: AirOSAccessibilityService? = null
+            private set
     }
 }
