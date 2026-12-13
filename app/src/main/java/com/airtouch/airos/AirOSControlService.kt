@@ -14,7 +14,6 @@ import android.view.Gravity
 import android.view.WindowManager
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
-import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -107,6 +106,8 @@ class AirOSControlService : LifecycleService() {
             this,
             RunningMode.LIVE_STREAM,
             onPoint = { x, y ->
+                latestX = x
+                latestY = y
                 mainHandler.post { pointer?.updatePointer(x, y) }
             },
             onGesture = { action ->
@@ -127,10 +128,8 @@ class AirOSControlService : LifecycleService() {
                     tracker?.process(image)
                     image.close()
                 }
-                val preview = Preview.Builder().build()
-                // No preview surface is attached: camera frames are analysed in the foreground service.
                 provider.unbindAll()
-                provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, preview, analysis)
+                provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, analysis)
             } catch (_: Exception) {
                 stopSelf()
             }
@@ -142,7 +141,6 @@ class AirOSControlService : LifecycleService() {
         val metrics = resources.displayMetrics
         val width = metrics.widthPixels.toFloat()
         val height = metrics.heightPixels.toFloat()
-        val x = (pointer?.let { it.width * 0.5f } ?: width * 0.5f)
         // The latest normalized pointer position is stored independently of the overlay drawing.
         val targetX = (latestX * width).coerceIn(1f, width - 1f)
         val targetY = (latestY * height).coerceIn(1f, height - 1f)
