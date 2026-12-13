@@ -26,6 +26,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var status: TextView
     private val cameraExecutor = Executors.newSingleThreadExecutor()
     private var handTracker: HandTracker? = null
+    private var pointerX = 0.5f
+    private var pointerY = 0.5f
     private var lastActionAt = 0L
 
     private val cameraPermission = registerForActivityResult(
@@ -76,7 +78,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         val instructions = TextView(this).apply {
-            text = "Point with your index finger. Pinch thumb + index to tap. Hold an open palm and move it to swipe. Enable AirOS Accessibility below to send gestures to the screen."
+            text = "Point with your index finger. Pinch thumb + index to tap at the pointer. Hold an open palm and move it clearly to swipe. Enable AirOS Accessibility below to send gestures to the screen."
             setTextColor(0xFFB9C7D0.toInt())
             textSize = 12f
             setPadding(0, 10, 0, 8)
@@ -106,6 +108,8 @@ class MainActivity : AppCompatActivity() {
             this,
             RunningMode.LIVE_STREAM,
             onPoint = { x, y ->
+                pointerX = x
+                pointerY = y
                 runOnUiThread { pointerView.updatePointer(x, y) }
             },
             onGesture = { action ->
@@ -142,31 +146,31 @@ class MainActivity : AppCompatActivity() {
     private fun dispatchAirGesture(action: HandTracker.GestureAction) {
         val service = AirOSAccessibilityService.activeService
         if (service == null) {
-            status.text = "Tracking hand · enable AirOS Accessibility to control the screen"
+            status.text = "Hand detected · enable AirOS Accessibility to send screen gestures"
             return
         }
         val width = resources.displayMetrics.widthPixels.toFloat()
         val height = resources.displayMetrics.heightPixels.toFloat()
-        val centerX = width * 0.5f
-        val centerY = height * 0.5f
-        val distance = (width.coerceAtMost(height) * 0.28f)
+        val targetX = (pointerX * width).coerceIn(1f, width - 1f)
+        val targetY = (pointerY * height).coerceIn(1f, height - 1f)
+        val distance = width.coerceAtMost(height) * 0.28f
         val now = System.currentTimeMillis()
-        if (now - lastActionAt < 550L) return
+        if (now - lastActionAt < 600L) return
 
         val sent = when (action) {
-            HandTracker.GestureAction.AIR_TAP -> service.tap(centerX, centerY)
+            HandTracker.GestureAction.AIR_TAP -> service.tap(targetX, targetY)
             HandTracker.GestureAction.SWIPE_LEFT ->
-                service.swipe(centerX + distance, centerY, centerX - distance, centerY)
+                service.swipe(targetX + distance, targetY, targetX - distance, targetY)
             HandTracker.GestureAction.SWIPE_RIGHT ->
-                service.swipe(centerX - distance, centerY, centerX + distance, centerY)
+                service.swipe(targetX - distance, targetY, targetX + distance, targetY)
             HandTracker.GestureAction.SWIPE_UP ->
-                service.swipe(centerX, centerY + distance, centerX, centerY - distance)
+                service.swipe(targetX, targetY + distance, targetX, targetY - distance)
             HandTracker.GestureAction.SWIPE_DOWN ->
-                service.swipe(centerX, centerY - distance, centerX, centerY + distance)
+                service.swipe(targetX, targetY - distance, targetX, targetY + distance)
         }
         if (sent) {
             lastActionAt = now
-            status.text = "AirOS gesture sent: ${action.name.replace('_', ' ')}"
+            status.text = "Gesture sent: ${action.name.replace('_', ' ')}"
         }
     }
 
