@@ -5,10 +5,7 @@ import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.view.accessibility.AccessibilityEvent
 
-/**
- * Performs explicit gesture dispatch after the user enables AirOS in Android Settings.
- * Android and the foreground target app still enforce their normal security restrictions.
- */
+/** Performs gestures after the user enables AirOS in Android Accessibility settings. */
 class AirOSAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -28,28 +25,27 @@ class AirOSAccessibilityService : AccessibilityService() {
         return dispatchGesture(
             GestureDescription.Builder()
                 .addStroke(GestureDescription.StrokeDescription(path, 0, 70))
-                .build(),
-            null,
-            null
+                .build(), null, null
         )
     }
 
-    fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long = 300L): Boolean {
-        return dispatchPath(x1, y1, x2, y2, durationMs)
+    fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long = 300L): Boolean =
+        dispatchPath(x1, y1, x2, y2, durationMs)
+
+    /** Finger moves up through the centre of the display, scrolling content to later items. */
+    fun scrollUp(): Boolean {
+        val width = resources.displayMetrics.widthPixels.toFloat()
+        val height = resources.displayMetrics.heightPixels.toFloat()
+        val x = width * 0.50f
+        return dispatchPath(x, height * 0.80f, x, height * 0.20f, 520L)
     }
 
-    /** Scroll the active app's content upward to reveal items further down. */
-    fun scrollUp(x: Float): Boolean {
+    /** Finger moves down through the centre of the display, scrolling content to earlier items. */
+    fun scrollDown(): Boolean {
+        val width = resources.displayMetrics.widthPixels.toFloat()
         val height = resources.displayMetrics.heightPixels.toFloat()
-        val safeX = x.coerceIn(1f, resources.displayMetrics.widthPixels - 1f)
-        return dispatchPath(safeX, height * 0.76f, safeX, height * 0.27f, 480L)
-    }
-
-    /** Scroll the active app's content downward to reveal items further up. */
-    fun scrollDown(x: Float): Boolean {
-        val height = resources.displayMetrics.heightPixels.toFloat()
-        val safeX = x.coerceIn(1f, resources.displayMetrics.widthPixels - 1f)
-        return dispatchPath(safeX, height * 0.27f, safeX, height * 0.76f, 480L)
+        val x = width * 0.50f
+        return dispatchPath(x, height * 0.20f, x, height * 0.80f, 520L)
     }
 
     private fun dispatchPath(
@@ -61,14 +57,8 @@ class AirOSAccessibilityService : AccessibilityService() {
         }
         return dispatchGesture(
             GestureDescription.Builder()
-                .addStroke(
-                    GestureDescription.StrokeDescription(
-                        path, 0, durationMs.coerceIn(120L, 900L)
-                    )
-                )
-                .build(),
-            null,
-            null
+                .addStroke(GestureDescription.StrokeDescription(path, 0, durationMs.coerceIn(120L, 900L)))
+                .build(), null, null
         )
     }
 
