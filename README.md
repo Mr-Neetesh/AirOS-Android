@@ -9,7 +9,8 @@ Dedicated native Android APK project for testing on the realme RMX3761 (Android 
 - MediaPipe Hand Landmarker runs without keeping the AirOS activity open.
 - Floating pointer overlay can remain visible over other apps.
 - Pinch transition detection for Air Tap.
-- Open-palm directional swipe recognition (left, right, up, down).
+- Open-palm directional swipe recognition (left and right).
+- Dedicated open-palm scroll up/down gestures using longer vertical accessibility swipes.
 - Android Accessibility Service dispatches taps and swipes across the active screen.
 - Persistent foreground notification with a Stop action.
 - User must enable Camera, Accessibility Service, and Display over other apps permissions.
@@ -37,4 +38,4 @@ Start the camera service from the visible AirOS activity after granting camera p
 
 ## Current V3 scope and test status
 
-V3 adds the background-capable service and screen-wide pointer/gesture dispatch foundation. It still requires a successful CI build and on-device testing. Gesture accuracy, screen coordinate mapping, Android vendor camera restrictions, and battery behaviour must be validated on the RMX3761 before calling it production-ready. It does not yet implement drag-and-drop, scrolling, double-tap, right-click, or a virtual keyboard.
+V3 includes background-capable control, screen-wide pointer/gesture dispatch, Air Tap, left/right swipes, and dedicated open-palm scroll up/down. It still requires a successful CI build and on-device testing. Gesture accuracy, screen coordinate mapping, Android vendor camera restrictions, and battery behaviour must be validated on the RMX3761 before calling it production-ready. Drag-and-drop, double-tap, right-click, and a virtual keyboard are not included in this build.
