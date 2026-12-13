@@ -2,19 +2,19 @@ name: Build AirOS Android APK
 
 on:
   push:
-    branches: [ "android-apk-v3-full-device-control" ]
+    branches: [ "android-apk-v4-scroll-control" ]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: airos-android-v2-${{ github.ref }}
+  group: airos-android-v4-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build AirOS Android v3 debug APK
+    name: Build AirOS Android v4 APK
     runs-on: ubuntu-latest
 
     steps:
@@ -50,7 +50,7 @@ jobs:
             --output app/src/main/assets/hand_landmarker.task
           test -s app/src/main/assets/hand_landmarker.task
 
-      - name: Build Android v3 APK
+      - name: Build Android v4 APK
         run: gradle --no-daemon clean assembleDebug
 
       - name: Verify APK output
@@ -61,7 +61,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AirOS-Android-v3-full-device-control-debug-apk
+          name: AirOS-Android-v4-touchless-device-control-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
