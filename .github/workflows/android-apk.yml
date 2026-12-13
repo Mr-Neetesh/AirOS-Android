@@ -2,7 +2,7 @@ name: Build AirOS Android APK
 
 on:
   push:
-    branches: [ "android-apk-v2" ]
+    branches: [ "android-apk-v3-full-device-control" ]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build AirOS Android v2 debug APK
+    name: Build AirOS Android v3 debug APK
     runs-on: ubuntu-latest
 
     steps:
@@ -50,7 +50,7 @@ jobs:
             --output app/src/main/assets/hand_landmarker.task
           test -s app/src/main/assets/hand_landmarker.task
 
-      - name: Build Android v2 APK
+      - name: Build Android v3 APK
         run: gradle --no-daemon clean assembleDebug
 
       - name: Verify APK output
@@ -61,7 +61,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AirOS-Android-v2-debug-apk
+          name: AirOS-Android-v3-full-device-control-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
