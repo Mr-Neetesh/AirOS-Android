@@ -39,7 +39,7 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(0xFF101820.toInt())
         }
         val heading = TextView(this).apply {
-            text = "AirOS · Android 3.0"
+            text = "AirOS · Android 5.0"
             textSize = 26f
             setTextColor(0xFFFFFFFF.toInt())
         }
