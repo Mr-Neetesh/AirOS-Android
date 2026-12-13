@@ -18,7 +18,7 @@ class HandTracker(
     private val onPoint: (Float, Float) -> Unit,
     private val onGesture: (GestureAction) -> Unit
 ) {
-    enum class GestureAction { AIR_TAP, SWIPE_LEFT, SWIPE_RIGHT, SWIPE_UP, SWIPE_DOWN }
+    enum class GestureAction { AIR_TAP, SWIPE_LEFT, SWIPE_RIGHT, SCROLL_UP, SCROLL_DOWN }
 
     private val busy = AtomicBoolean(false)
     private val landmarker: HandLandmarker
@@ -99,7 +99,7 @@ class HandTracker(
             kotlin.math.abs(dx) > 0.22f && kotlin.math.abs(dx) > kotlin.math.abs(dy) ->
                 if (dx > 0) GestureAction.SWIPE_RIGHT else GestureAction.SWIPE_LEFT
             kotlin.math.abs(dy) > 0.22f ->
-                if (dy > 0) GestureAction.SWIPE_DOWN else GestureAction.SWIPE_UP
+                if (dy > 0) GestureAction.SCROLL_DOWN else GestureAction.SCROLL_UP
             else -> null
         }
         if (action != null) {
