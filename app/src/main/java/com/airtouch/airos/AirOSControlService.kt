@@ -102,27 +102,13 @@ class AirOSControlService : LifecycleService() {
             return
         }
 
-        tracker = HandTracker(
-            this,
-            RunningMode.LIVE_STREAM,
-            onPoint = { x, y ->
-                latestX = x
-                latestY = y
-                mainHandler.post { pointer?.updatePointer(x, y) }
-            },
-            onGesture = { action ->
-                mainHandler.post { dispatchAirGesture(action) }
-            }
-        )
-
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
             try {
                 val provider = providerFuture.get()
                 cameraProvider = provider
 
-                // Prefer the selfie camera. Some tablets, rugged devices and specialist
-                // Android hardware expose only a rear camera, so fall back at runtime.
+                // Prefer the selfie camera; fall back for rear-camera-only Android hardware.
                 val selector = when {
                     provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) ->
                         CameraSelector.DEFAULT_FRONT_CAMERA
@@ -130,6 +116,20 @@ class AirOSControlService : LifecycleService() {
                         CameraSelector.DEFAULT_BACK_CAMERA
                     else -> throw IllegalStateException("No usable front or rear camera is available.")
                 }
+
+                tracker = HandTracker(
+                    context = this,
+                    runningMode = RunningMode.LIVE_STREAM,
+                    mirrorHorizontally = selector == CameraSelector.DEFAULT_FRONT_CAMERA,
+                    onPoint = { x, y ->
+                        latestX = x
+                        latestY = y
+                        mainHandler.post { pointer?.updatePointer(x, y) }
+                    },
+                    onGesture = { action ->
+                        mainHandler.post { dispatchAirGesture(action) }
+                    }
+                )
 
                 val analysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
