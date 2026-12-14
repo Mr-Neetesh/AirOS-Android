@@ -111,7 +111,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun isAccessibilityEnabled(): Boolean {
-        val expected = "$"+"packageName/${AirOSAccessibilityService::class.java.name}"
+        val expected = "${packageName}/${AirOSAccessibilityService::class.java.name}"
         val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
         return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
     }
