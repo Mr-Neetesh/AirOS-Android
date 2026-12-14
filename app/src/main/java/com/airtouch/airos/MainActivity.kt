@@ -15,11 +15,8 @@ import androidx.core.content.ContextCompat
 
 class MainActivity : AppCompatActivity() {
     private lateinit var status: TextView
-    private val cameraPermission = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) continueSetup()
-        else status.text = "Camera permission is required for hand tracking."
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) continueSetup() else status.text = "Camera permission is required for hand tracking."
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,12 +36,12 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(0xFF101820.toInt())
         }
         val heading = TextView(this).apply {
-            text = "AirOS · Android 5.0"
+            text = "AirOS · Android 6.0"
             textSize = 26f
             setTextColor(0xFFFFFFFF.toInt())
         }
         status = TextView(this).apply {
-            text = "Ready to configure full-phone control."
+            text = "Ready to configure touchless control."
             textSize = 15f
             setTextColor(0xFFB9C7D0.toInt())
             setPadding(0, 18, 0, 24)
@@ -69,7 +66,7 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { requestOverlayPermission() }
         }
         val help = TextView(this).apply {
-            text = "Start AirOS while this screen is open. Then you can leave AirOS and use hand gestures across other apps. Android will show a persistent notification while the camera is active. Enable Accessibility and floating-window permission first."
+            text = "AirOS prefers the front camera for natural hand control and automatically falls back to the rear camera when a front camera is unavailable. Keep the camera unobstructed and well lit. Enable Accessibility and floating-window permission before starting. Android may show additional permission or battery-management prompts depending on the manufacturer."
             textSize = 13f
             setTextColor(0xFFB9C7D0.toInt())
             setPadding(0, 20, 0, 0)
@@ -85,9 +82,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun beginStart() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             cameraPermission.launch(Manifest.permission.CAMERA)
             return
         }
@@ -104,10 +99,9 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             return
         }
-        val intent = Intent(this, AirOSControlService::class.java)
-            .setAction(AirOSControlService.ACTION_START)
+        val intent = Intent(this, AirOSControlService::class.java).setAction(AirOSControlService.ACTION_START)
         ContextCompat.startForegroundService(this, intent)
-        status.text = "Starting full-phone control. You can now leave AirOS; use the persistent notification to stop it."
+        status.text = "Starting touchless control. Keep AirOS open until the camera service starts."
     }
 
     private fun requestOverlayPermission() {
@@ -117,14 +111,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun isAccessibilityEnabled(): Boolean {
-        val expected = "$packageName/${AirOSAccessibilityService::class.java.name}"
-        val enabled = Settings.Secure.getString(
-            contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ) ?: return false
+        val expected = "$"+"packageName/${AirOSAccessibilityService::class.java.name}"
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
         return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
     }
 
     private fun refreshStatus() {
+        if (!::status.isInitialized) return
         status.text = when {
             !Settings.canDrawOverlays(this) -> "Setup needed: allow floating pointer permission."
             !isAccessibilityEnabled() -> "Setup needed: enable AirOS Accessibility Service."
