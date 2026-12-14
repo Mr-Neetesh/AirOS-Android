@@ -2,46 +2,40 @@ name: Build AirOS Android APK
 
 on:
   push:
-    branches: [ "android-apk-v6-universal-compatibility" ]
+    branches: [ "android-apk-v7-natural-control" ]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: airos-android-v6-${{ github.ref }}
+  group: airos-android-v7-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build AirOS Android v6 APK
+    name: Build AirOS Android v7 APK
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-
       - name: Set up Java 17
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-
       - name: Install Android platform and build tools
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
           yes | sdkmanager --licenses
-
       - name: Install Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-
       - name: Download MediaPipe model
         run: |
           mkdir -p app/src/main/assets
@@ -49,19 +43,16 @@ jobs:
             "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task" \
             --output app/src/main/assets/hand_landmarker.task
           test -s app/src/main/assets/hand_landmarker.task
-
-      - name: Build Android v6 APK
+      - name: Build Android v7 APK
         run: gradle --no-daemon clean assembleDebug
-
       - name: Verify APK output
         run: |
           test -s app/build/outputs/apk/debug/app-debug.apk
           ls -lh app/build/outputs/apk/debug/app-debug.apk
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AirOS-Android-v6-universal-compatibility-debug-apk
+          name: AirOS-Android-v7-natural-control-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
