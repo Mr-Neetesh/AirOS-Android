@@ -1,73 +1,46 @@
-# AirOS Android — V6 Universal Compatibility
+# AirOS Android — V7 Natural Control
 
-AirOS is an Android touchless-control prototype. It uses the device camera for hand tracking, draws a floating pointer, and uses an explicitly enabled Android Accessibility Service to dispatch taps and swipe gestures.
+V7 is a separate development branch built on the V6 camera compatibility baseline. V5 and V6 remain unchanged.
 
-## V6 compatibility work
+## V7 additions
+- **System navigation poses:** hold a closed fist for Home, hold an index-and-middle-finger V pose for Back, and hold a thumb-up pose for Recent Apps. Each pose needs a deliberate hold (about 0.85 seconds) to reduce accidental activation.
+- **Air Tap:** thumb-index pinch selects the item under the pointer, including keys on the phone's normal on-screen keyboard.
+- **Open-palm movement:** horizontal swipes and vertical scroll gestures remain available.
+- **AirOS app launcher:** the AirOS home screen includes a list of launchable apps. Start AirOS, open the launcher, and select an app using the pointer and Air Tap.
+- **System controls:** Home, Back, Recent Apps, Notifications and Quick Settings shortcuts are also available in the AirOS screen.
 
-V6 is based on the V5 gesture implementation. This branch begins broad-device compatibility work without changing the stable V5 branch.
+## Gesture reference
 
-- Android **7.0 (API 24) and newer** is the current declared minimum.
-- The front camera is preferred.
-- If a device has no usable front camera, AirOS tries its rear camera instead.
-- Camera hardware is no longer declared as a mandatory install-time feature, so compatible tablets and devices are not filtered out solely for lacking a front camera.
-- Camera, overlay and Accessibility permissions are checked during setup.
-- The same APK is intended to cover phones and tablets; real-device testing is still required across manufacturers and Android releases.
-
-**Important:** “Universal compatibility” is a development target, not a claim that every Android device is already verified. Devices without a usable camera, devices that block camera access in the background, and manufacturer-specific restrictions may need additional handling.
-
-## Download the V6 test APK
-
-1. Open the [AirOS Android GitHub Actions page](https://github.com/Mr-Neetesh/AirOS-Android/actions).
-2. Select the latest successful **Build AirOS Android APK** run for branch `android-apk-v6-universal-compatibility`.
-3. In **Artifacts**, download `AirOS-Android-v6-universal-compatibility-debug-apk`.
-4. Extract the ZIP and install `app-debug.apk`. If Android blocks installation, allow your browser or file manager to install unknown apps.
-
-Do not use an APK from a failed or still-running workflow.
-
-## First-time phone setup
-
-1. Open AirOS and grant **Camera** permission.
-2. Tap **Allow floating pointer** and enable display over other apps.
-3. Tap **Enable Accessibility Service**. Find AirOS Touchless Control and enable it manually.
-4. Return to AirOS and tap **Start full-phone AirOS control**.
-5. Keep the camera unobstructed and use good, even lighting. The front camera is preferred; the rear camera is used only when no front camera is available.
-6. Android shows an ongoing notification while AirOS is active. Use its Stop action or the app's Stop button to end control.
-
-Manufacturer settings may require allowing AirOS to run in the background or disabling aggressive battery optimisation. The exact setting name differs between Android brands.
-
-## Gestures carried forward from V5
-
-| Hand action | Result |
+| Gesture | Action |
 |---|---|
-| Pinch thumb and index finger | Air Tap / click |
-| Open palm move left | Swipe left |
-| Open palm move right | Swipe right |
-| Open palm move upward | Scroll content down |
-| Open palm move downward | Scroll content up |
+| Thumb + index pinch | Air Tap / select |
+| Open palm, move left or right | Horizontal swipe |
+| Open palm, move up or down | Scroll |
+| Hold closed fist | Home |
+| Hold index + middle fingers in a V | Back |
+| Hold thumb-up | Recent Apps |
 
-The app being controlled must accept the corresponding gesture. Some system screens and protected apps may restrict accessibility-driven input.
+For closing an app, open Recent Apps and use the Android recent-apps screen to swipe its card away. OEM launchers may present that screen differently.
 
-## Compatibility and testing
+## Typing
+V7 deliberately keeps the installed Android keyboard (Gboard, Samsung Keyboard, or another IME). Focus a text field, use Air Tap on the displayed keys, and use the keyboard's own suggestions, language switcher, emoji and dictation controls. Voice dictation is provided by the installed keyboard/voice input provider; AirOS does not record or upload speech.
 
-The Android framework and camera implementations vary by manufacturer. Test the APK on a representative device matrix before public release:
+## Build
+GitHub Actions builds a debug APK for this branch:
+- Workflow: **Build AirOS Android APK**
+- Artifact: `AirOS-Android-v7-natural-control-debug-apk`
 
-- Android 7–9, Android 10–12, Android 13–15 and newer supported releases.
-- Samsung, Google Pixel, Xiaomi/Redmi, Realme, Oppo, Vivo, Motorola and OnePlus devices.
-- Front-camera phones, rear-camera-only tablets, different camera aspect ratios and screen sizes.
-- Permission denial/re-grant, screen rotation, app backgrounding, battery saver, low-light conditions and camera interruptions.
+## Setup
+1. Install the V7 debug APK.
+2. Grant Camera permission and Allow restricted settings if Samsung/Android blocks Accessibility activation.
+3. Enable **AirOS Touchless Control** in Accessibility.
+4. Allow the floating pointer overlay.
+5. Open AirOS and press **Start full-phone AirOS control**.
+6. Keep the front camera unobstructed and use good lighting.
 
-Report issues with device model, Android version, manufacturer UI version, camera used, and the exact failure (install, camera start, pointer, click, swipe or scroll). Do not send personal data or camera recordings unless necessary and explicitly consented to.
-
-## Build from source
-
-The GitHub Actions workflow builds the debug APK automatically when changes are pushed to this V6 branch, or can be started manually with **Run workflow**.
-
-Build requirements: JDK 17, Android SDK platform 35, Android build-tools 35.0.0 and Gradle 8.9. The workflow downloads the MediaPipe Hand Landmarker model into the app assets before building.
-
-## Project links
-
-- Repository: https://github.com/Mr-Neetesh/AirOS-Android
-- V6 compatibility branch: https://github.com/Mr-Neetesh/AirOS-Android/tree/android-apk-v6-universal-compatibility
-- Stable V5 branch: https://github.com/Mr-Neetesh/AirOS-Android/tree/android-apk-v5-reliable-scroll
-
-AirOS Android is a prototype. Compatibility claims should be based on actual device tests, not APK build success alone.
+## Compatibility and safety notes
+- V7 is an experimental build. A successful APK build does not prove correct operation on every Android device.
+- Test on the Realme RMX3761 and Samsung SM-A176B/DS, then report gesture accuracy and any OEM-specific restrictions.
+- Accessibility permission is powerful. AirOS currently requests gesture execution but does not request access to window text/content.
+- Android secure screens, permission dialogs and some system surfaces may restrict automated gestures.
+- The app launcher lists apps exposed by Android's package visibility rules.
