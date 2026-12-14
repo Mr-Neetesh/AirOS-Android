@@ -1,4 +1,5 @@
 package com.airtouch.airos
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -6,8 +7,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -15,6 +18,7 @@ import androidx.core.content.ContextCompat
 
 class MainActivity : AppCompatActivity() {
     private lateinit var status: TextView
+    private lateinit var root: LinearLayout
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) continueSetup() else status.text = "Camera permission is required for hand tracking."
     }
@@ -26,17 +30,17 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        refreshStatus()
+        if (::status.isInitialized) refreshStatus()
     }
 
     private fun buildInterface() {
-        val root = LinearLayout(this).apply {
+        root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(28, 36, 28, 28)
             setBackgroundColor(0xFF101820.toInt())
         }
         val heading = TextView(this).apply {
-            text = "AirOS · Android 6.0"
+            text = "AirOS · Android 7.0"
             textSize = 26f
             setTextColor(0xFFFFFFFF.toInt())
         }
@@ -46,39 +50,67 @@ class MainActivity : AppCompatActivity() {
             setTextColor(0xFFB9C7D0.toInt())
             setPadding(0, 18, 0, 24)
         }
-        val start = Button(this).apply {
-            text = "Start full-phone AirOS control"
-            setOnClickListener { beginStart() }
+        root.addView(heading)
+        root.addView(status)
+        addButton("Start full-phone AirOS control") { beginStart() }
+        addButton("Stop AirOS control") {
+            stopService(Intent(this, AirOSControlService::class.java))
+            status.text = "AirOS control stopped."
         }
-        val stop = Button(this).apply {
-            text = "Stop AirOS control"
-            setOnClickListener {
-                stopService(Intent(this@MainActivity, AirOSControlService::class.java))
-                status.text = "AirOS control stopped."
-            }
-        }
-        val accessibility = Button(this).apply {
-            text = "Enable Accessibility Service"
-            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        }
-        val overlay = Button(this).apply {
-            text = "Allow floating pointer"
-            setOnClickListener { requestOverlayPermission() }
-        }
+        addButton("Open app launcher") { showAppLauncher() }
+        addButton("Go Home") { AirOSAccessibilityService.activeService?.goHome() }
+        addButton("Open Recent Apps") { AirOSAccessibilityService.activeService?.openRecents() }
+        addButton("Go Back") { AirOSAccessibilityService.activeService?.goBack() }
+        addButton("Open notifications") { AirOSAccessibilityService.activeService?.openNotifications() }
+        addButton("Open quick settings") { AirOSAccessibilityService.activeService?.openQuickSettings() }
+        addButton("Enable Accessibility Service") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        addButton("Allow floating pointer") { requestOverlayPermission() }
         val help = TextView(this).apply {
-            text = "AirOS prefers the front camera for natural hand control and automatically falls back to the rear camera when a front camera is unavailable. Keep the camera unobstructed and well lit. Enable Accessibility and floating-window permission before starting. Android may show additional permission or battery-management prompts depending on the manufacturer."
+            text = "V7 adds system navigation shortcuts and a launchable-app list. During hand control, use the normal on-screen keyboard: Air Tap selects keys just as it selects other screen controls. Keep the front camera unobstructed and well lit. Android may restrict certain secure screens and system actions."
             textSize = 13f
             setTextColor(0xFFB9C7D0.toInt())
             setPadding(0, 20, 0, 0)
         }
-        root.addView(heading)
-        root.addView(status)
-        root.addView(start)
-        root.addView(stop)
-        root.addView(accessibility)
-        root.addView(overlay)
         root.addView(help)
         setContentView(root)
+    }
+
+    private fun addButton(label: String, action: () -> Unit) {
+        root.addView(Button(this).apply {
+            text = label
+            setOnClickListener { action() }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    private fun showAppLauncher() {
+        val scroll = ScrollView(this)
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 24, 24, 24)
+            setBackgroundColor(0xFF101820.toInt())
+        }
+        list.addView(TextView(this).apply {
+            text = "AirOS App Launcher"
+            textSize = 24f
+            setTextColor(0xFFFFFFFF.toInt())
+            setPadding(0, 0, 0, 18)
+        })
+        val launchable = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+            .mapNotNull { app ->
+                val launch = packageManager.getLaunchIntentForPackage(app.packageName)
+                if (launch == null || app.packageName == packageName) null
+                else Triple(packageManager.getApplicationLabel(app).toString(), app.packageName, launch)
+            }
+            .sortedBy { it.first.lowercase() }
+        launchable.forEach { (label, _, launch) ->
+            list.addView(Button(this).apply {
+                text = label
+                setOnClickListener { launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(launch) }
+            })
+        }
+        list.addView(Button(this).apply { text = "Back to AirOS"; setOnClickListener { setContentView(root) } })
+        scroll.addView(list)
+        setContentView(scroll)
     }
 
     private fun beginStart() {
@@ -117,11 +149,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshStatus() {
-        if (!::status.isInitialized) return
         status.text = when {
             !Settings.canDrawOverlays(this) -> "Setup needed: allow floating pointer permission."
             !isAccessibilityEnabled() -> "Setup needed: enable AirOS Accessibility Service."
-            else -> "Permissions ready. Press Start to enable control across Android apps."
+            else -> "Permissions ready. Start AirOS; use the normal Android keyboard and AirOS launcher."
         }
     }
 }
