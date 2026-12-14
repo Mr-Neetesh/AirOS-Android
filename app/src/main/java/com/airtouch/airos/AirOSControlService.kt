@@ -45,108 +45,57 @@ class AirOSControlService : LifecycleService() {
     private fun startAsForeground() {
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "AirOS touchless control", NotificationManager.IMPORTANCE_LOW)
-            )
+            manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "AirOS touchless control", NotificationManager.IMPORTANCE_LOW))
         }
-        val openApp = PendingIntent.getActivity(
-            this, 1, Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val stopIntent = PendingIntent.getService(
-            this, 2, Intent(this, AirOSControlService::class.java).setAction(ACTION_STOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val openApp = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val stopIntent = PendingIntent.getService(this, 2, Intent(this, AirOSControlService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .setContentTitle("AirOS is controlling your phone")
             .setContentText("Hand tracking is active. Tap Stop to end.")
-            .setContentIntent(openApp)
-            .setOngoing(true)
-            .addAction(android.R.drawable.ic_media_pause, "Stop", stopIntent)
-            .build()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
+            .setContentIntent(openApp).setOngoing(true)
+            .addAction(android.R.drawable.ic_media_pause, "Stop", stopIntent).build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
+        else startForeground(NOTIFICATION_ID, notification)
     }
 
     private fun showPointerOverlay() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         val view = PointerOverlayView(this)
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.TOP or Gravity.START }
-        try {
-            windowManager?.addView(view, params)
-            pointer = view
-        } catch (_: Exception) {
-            stopSelf()
-        }
+        try { windowManager?.addView(view, params); pointer = view } catch (_: Exception) { stopSelf() }
     }
 
     private fun startCameraAnalysis() {
-        val modelAvailable = try {
-            assets.open("hand_landmarker.task").close()
-            true
-        } catch (_: Exception) { false }
-        if (!modelAvailable) {
-            stopSelf()
-            return
-        }
-
+        val modelAvailable = try { assets.open("hand_landmarker.task").close(); true } catch (_: Exception) { false }
+        if (!modelAvailable) { stopSelf(); return }
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
             try {
                 val provider = providerFuture.get()
                 cameraProvider = provider
-
-                // Prefer the selfie camera; fall back for rear-camera-only Android hardware.
                 val selector = when {
-                    provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) ->
-                        CameraSelector.DEFAULT_FRONT_CAMERA
-                    provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) ->
-                        CameraSelector.DEFAULT_BACK_CAMERA
-                    else -> throw IllegalStateException("No usable front or rear camera is available.")
+                    provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) -> CameraSelector.DEFAULT_FRONT_CAMERA
+                    provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) -> CameraSelector.DEFAULT_BACK_CAMERA
+                    else -> throw IllegalStateException("No usable camera is available.")
                 }
-
-                tracker = HandTracker(
-                    context = this,
-                    runningMode = RunningMode.LIVE_STREAM,
-                    mirrorHorizontally = selector == CameraSelector.DEFAULT_FRONT_CAMERA,
-                    onPoint = { x, y ->
-                        latestX = x
-                        latestY = y
-                        mainHandler.post { pointer?.updatePointer(x, y) }
-                    },
-                    onGesture = { action ->
-                        mainHandler.post { dispatchAirGesture(action) }
-                    }
-                )
-
+                tracker = HandTracker(this, RunningMode.LIVE_STREAM, selector == CameraSelector.DEFAULT_FRONT_CAMERA,
+                    onPoint = { x, y -> latestX = x; latestY = y; mainHandler.post { pointer?.updatePointer(x, y) } },
+                    onGesture = { action -> mainHandler.post { dispatchAirGesture(action) } })
                 val analysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                    .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
-                    .build()
+                    .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).build()
                 analysis.setAnalyzer(cameraExecutor) { image ->
-                    try {
-                        tracker?.process(image)
-                    } finally {
-                        image.close()
-                    }
+                    try { tracker?.process(image) } finally { image.close() }
                 }
                 provider.unbindAll()
                 provider.bindToLifecycle(this, selector, analysis)
-            } catch (_: Exception) {
-                stopSelf()
-            }
+            } catch (_: Exception) { stopSelf() }
         }, ContextCompat.getMainExecutor(this))
     }
 
@@ -159,15 +108,16 @@ class AirOSControlService : LifecycleService() {
         val targetY = (latestY * height).coerceIn(1f, height - 1f)
         val distance = width.coerceAtMost(height) * 0.28f
         val now = System.currentTimeMillis()
-        if (now - lastActionAt < 600L) return
+        if (now - lastActionAt < 550L) return
         val sent = when (action) {
             HandTracker.GestureAction.AIR_TAP -> service.tap(targetX, targetY)
-            HandTracker.GestureAction.SWIPE_LEFT ->
-                service.swipe(targetX + distance, targetY, targetX - distance, targetY)
-            HandTracker.GestureAction.SWIPE_RIGHT ->
-                service.swipe(targetX - distance, targetY, targetX + distance, targetY)
+            HandTracker.GestureAction.SWIPE_LEFT -> service.swipe(targetX + distance, targetY, targetX - distance, targetY)
+            HandTracker.GestureAction.SWIPE_RIGHT -> service.swipe(targetX - distance, targetY, targetX + distance, targetY)
             HandTracker.GestureAction.SCROLL_UP -> service.scrollUp()
             HandTracker.GestureAction.SCROLL_DOWN -> service.scrollDown()
+            HandTracker.GestureAction.HOME -> service.goHome()
+            HandTracker.GestureAction.BACK -> service.goBack()
+            HandTracker.GestureAction.RECENTS -> service.openRecents()
         }
         if (sent) lastActionAt = now
     }
@@ -179,9 +129,7 @@ class AirOSControlService : LifecycleService() {
         cameraProvider?.unbindAll()
         tracker?.close()
         tracker = null
-        try {
-            pointer?.let { windowManager?.removeView(it) }
-        } catch (_: Exception) { }
+        try { pointer?.let { windowManager?.removeView(it) } } catch (_: Exception) { }
         pointer = null
         cameraExecutor.shutdown()
         super.onDestroy()
