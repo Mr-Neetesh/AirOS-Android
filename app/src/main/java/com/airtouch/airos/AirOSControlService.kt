@@ -60,7 +60,7 @@ class AirOSControlService : LifecycleService() {
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .setContentTitle("AirOS is controlling your phone")
-            .setContentText("Hand tracking is active across apps. Tap Stop to end.")
+            .setContentText("Hand tracking is active. Tap Stop to end.")
             .setContentIntent(openApp)
             .setOngoing(true)
             .addAction(android.R.drawable.ic_media_pause, "Stop", stopIntent)
@@ -120,16 +120,30 @@ class AirOSControlService : LifecycleService() {
             try {
                 val provider = providerFuture.get()
                 cameraProvider = provider
+
+                // Prefer the selfie camera. Some tablets, rugged devices and specialist
+                // Android hardware expose only a rear camera, so fall back at runtime.
+                val selector = when {
+                    provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) ->
+                        CameraSelector.DEFAULT_FRONT_CAMERA
+                    provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) ->
+                        CameraSelector.DEFAULT_BACK_CAMERA
+                    else -> throw IllegalStateException("No usable front or rear camera is available.")
+                }
+
                 val analysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                     .build()
                 analysis.setAnalyzer(cameraExecutor) { image ->
-                    tracker?.process(image)
-                    image.close()
+                    try {
+                        tracker?.process(image)
+                    } finally {
+                        image.close()
+                    }
                 }
                 provider.unbindAll()
-                provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, analysis)
+                provider.bindToLifecycle(this, selector, analysis)
             } catch (_: Exception) {
                 stopSelf()
             }
@@ -141,7 +155,6 @@ class AirOSControlService : LifecycleService() {
         val metrics = resources.displayMetrics
         val width = metrics.widthPixels.toFloat()
         val height = metrics.heightPixels.toFloat()
-        // The latest normalized pointer position is stored independently of the overlay drawing.
         val targetX = (latestX * width).coerceIn(1f, width - 1f)
         val targetY = (latestY * height).coerceIn(1f, height - 1f)
         val distance = width.coerceAtMost(height) * 0.28f
