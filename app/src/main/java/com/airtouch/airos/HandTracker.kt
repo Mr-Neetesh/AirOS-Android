@@ -16,6 +16,7 @@ import kotlin.math.hypot
 class HandTracker(
     context: Context,
     runningMode: RunningMode,
+    private val mirrorHorizontally: Boolean = true,
     private val onPoint: (Float, Float) -> Unit,
     private val onGesture: (GestureAction) -> Unit
 ) {
@@ -39,7 +40,8 @@ class HandTracker(
                 val hand = result.landmarks().firstOrNull()
                 if (hand != null && hand.size >= 21) {
                     val index = hand[8]
-                    onPoint((1f - index.x()).coerceIn(0f, 1f), index.y().coerceIn(0f, 1f))
+                    val pointerX = if (mirrorHorizontally) 1f - index.x() else index.x()
+                    onPoint(pointerX.coerceIn(0f, 1f), index.y().coerceIn(0f, 1f))
                     detectPinch(hand)
                     detectOpenPalmSwipe(hand)
                 } else {
@@ -59,7 +61,6 @@ class HandTracker(
         pinchWasActive = pinching
     }
 
-    // Palm-centre displacement is less noisy than fingertip displacement for scrolling.
     private fun detectOpenPalmSwipe(hand: List<com.google.mediapipe.tasks.components.containers.NormalizedLandmark>) {
         val extended = listOf(
             hand[8].y() < hand[6].y(),
@@ -68,7 +69,8 @@ class HandTracker(
             hand[20].y() < hand[18].y()
         ).count { it }
         val now = System.currentTimeMillis()
-        val centerX = 1f - hand[9].x()
+        val rawCenterX = hand[9].x()
+        val centerX = if (mirrorHorizontally) 1f - rawCenterX else rawCenterX
         val centerY = hand[9].y()
 
         if (extended < 3) {
