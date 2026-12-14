@@ -20,13 +20,15 @@ class HandTracker(
     private val onPoint: (Float, Float) -> Unit,
     private val onGesture: (GestureAction) -> Unit
 ) {
-    enum class GestureAction { AIR_TAP, SWIPE_LEFT, SWIPE_RIGHT, SCROLL_UP, SCROLL_DOWN }
+    enum class GestureAction { AIR_TAP, SWIPE_LEFT, SWIPE_RIGHT, SCROLL_UP, SCROLL_DOWN, HOME, BACK, RECENTS }
 
     private val busy = AtomicBoolean(false)
     private val landmarker: HandLandmarker
     private var pinchWasActive = false
     private var openPalmStart: Triple<Float, Float, Long>? = null
+    private var poseStart: Pair<GestureAction, Long>? = null
     private var lastGestureAt = 0L
+    private var lastPoseAt = 0L
 
     init {
         val options = HandLandmarker.HandLandmarkerOptions.builder()
@@ -43,10 +45,12 @@ class HandTracker(
                     val pointerX = if (mirrorHorizontally) 1f - index.x() else index.x()
                     onPoint(pointerX.coerceIn(0f, 1f), index.y().coerceIn(0f, 1f))
                     detectPinch(hand)
+                    detectSystemPose(hand)
                     detectOpenPalmSwipe(hand)
                 } else {
                     pinchWasActive = false
                     openPalmStart = null
+                    poseStart = null
                 }
             }
             .setErrorListener { }
@@ -61,6 +65,37 @@ class HandTracker(
         pinchWasActive = pinching
     }
 
+    private fun detectSystemPose(hand: List<com.google.mediapipe.tasks.components.containers.NormalizedLandmark>) {
+        val index = hand[8].y() < hand[6].y()
+        val middle = hand[12].y() < hand[10].y()
+        val ring = hand[16].y() < hand[14].y()
+        val pinky = hand[20].y() < hand[18].y()
+        val thumbExtended = abs(hand[4].x() - hand[3].x()) > 0.075f
+        val pose = when {
+            !index && !middle && !ring && !pinky -> GestureAction.HOME
+            index && middle && !ring && !pinky -> GestureAction.BACK
+            thumbExtended && !index && !middle && !ring && !pinky -> GestureAction.RECENTS
+            else -> null
+        }
+        val now = System.currentTimeMillis()
+        if (pose == null || now - lastPoseAt < 1400L) {
+            poseStart = null
+            return
+        }
+        val start = poseStart
+        if (start == null || start.first != pose) {
+            poseStart = pose to now
+            return
+        }
+        if (now - start.second >= 850L) {
+            onGesture(pose)
+            lastPoseAt = now
+            lastGestureAt = now
+            poseStart = null
+            openPalmStart = null
+        }
+    }
+
     private fun detectOpenPalmSwipe(hand: List<com.google.mediapipe.tasks.components.containers.NormalizedLandmark>) {
         val extended = listOf(
             hand[8].y() < hand[6].y(),
@@ -72,26 +107,22 @@ class HandTracker(
         val rawCenterX = hand[9].x()
         val centerX = if (mirrorHorizontally) 1f - rawCenterX else rawCenterX
         val centerY = hand[9].y()
-
         if (extended < 3) {
             openPalmStart = null
             return
         }
         if (now - lastGestureAt < 700L) return
-
         val start = openPalmStart
         if (start == null) {
             openPalmStart = Triple(centerX, centerY, now)
             return
         }
-
         val elapsed = now - start.third
         if (elapsed > 1200L) {
             openPalmStart = Triple(centerX, centerY, now)
             return
         }
         if (elapsed < 90L) return
-
         val dx = centerX - start.first
         val dy = centerY - start.second
         val action = when {
@@ -125,7 +156,7 @@ class HandTracker(
             landmarker.detectAsync(BitmapImageBuilder(rotated).build(), System.currentTimeMillis())
             if (cropped !== source) cropped.recycle()
         } catch (_: Exception) {
-            // Ignore a malformed frame and continue processing the next camera frame.
+            // Ignore malformed frames and continue with the next camera frame.
         } finally {
             source?.recycle()
             rotated?.recycle()
